@@ -1,0 +1,599 @@
+#include <iostream>
+#include <string>
+#include <ctime>
+using namespace std;
+
+const string STUDENT_NAME = "Hadiqa Habib";
+const string ROLL_NO      = "F24-0657";
+
+const int RR = 57;
+const int M = 11 + (RR % 5);          // hash table size = 13
+const int START = RR % 7;             // 1
+const int DEST = (RR + 3) % 7;        // 4
+
+// ---------------- Common helpers ----------------
+void showBanner() {
+    time_t now = time(0);
+    tm* t = localtime(&now);
+    char date[20], clk[20];
+    strftime(date, sizeof(date), "%d-%m-%Y", t);
+    strftime(clk, sizeof(clk), "%H:%M:%S", t);
+    cout << "\n========================================================\n";
+    cout << "DATA STRUCTURES AND ALGORITHMS\n";
+    cout << "ASSIGNMENT 4\n";
+    cout << "Student Name : " << STUDENT_NAME << "\n";
+    cout << "Roll Number  : " << ROLL_NO << "\n";
+    cout << "Date         : " << date << "\n";
+    cout << "Time         : " << clk << "\n";
+    cout << "========================================================\n";
+}
+
+string readLine(const string& prompt) {
+    cout << prompt;
+    string s;
+    if (!getline(cin, s)) return "0";
+    return s;
+}
+
+int readNumber(const string& prompt) {
+    string s = readLine(prompt);
+    if (s.length() == 0 || s.length() > 3) return -1;
+    int n = 0;
+    for (int i = 0; i < (int)s.length(); i++) {
+        if (s[i] < '0' || s[i] > '9') return -1;
+        n = n * 10 + (s[i] - '0');
+    }
+    return n;
+}
+
+// ---------------- Part 1: Hashing ----------------
+const int KEYS = 10;
+string places[KEYS] = {
+    "Home of " + STUDENT_NAME, "University of Wah", "POF Hospital",
+    "Aslam Market", "Sher Shah Park", "21 Area Market",
+    "Wah General Hospital", "ACL Wah Station", "Save Mart", "Wah Medical College"
+};
+
+int asciiSum(const string& key) {
+    int sum = 0;
+    for (int i = 0; i < (int)key.length(); i++) sum += (unsigned char)key[i];
+    return sum;
+}
+
+int hashIndex(const string& key) { return (asciiSum(key) + RR) % M; }
+
+void showCalculations() {
+    cout << "\nm = 11 + (" << RR << " mod 5) = " << M << "\n";
+    for (int i = 0; i < KEYS; i++)
+        cout << places[i] << " : (" << asciiSum(places[i]) << " + " << RR
+             << ") mod " << M << " = " << hashIndex(places[i]) << "\n";
+}
+
+struct HNode { string key; HNode* next; };
+
+class ChainTable {
+    HNode* table[M];
+    int count;
+public:
+    ChainTable() : count(0) { for (int i = 0; i < M; i++) table[i] = NULL; }
+
+    bool search(const string& key) const {
+        for (HNode* p = table[hashIndex(key)]; p != NULL; p = p->next)
+            if (p->key == key) return true;
+        return false;
+    }
+
+    void insert(const string& key) {
+        int h = hashIndex(key);
+        if (search(key)) { cout << key << " already exists.\n"; return; }
+        cout << key << " -> index " << h;
+        if (table[h] != NULL) cout << "  (COLLISION)";
+        cout << "\n";
+        HNode* n = new HNode;
+        n->key = key;
+        n->next = NULL;
+        if (table[h] == NULL) table[h] = n;
+        else {
+            HNode* p = table[h];
+            while (p->next != NULL) p = p->next;
+            p->next = n;
+        }
+        count++;
+    }
+
+    bool remove(const string& key) {
+        int h = hashIndex(key);
+        HNode* prev = NULL;
+        for (HNode* p = table[h]; p != NULL; prev = p, p = p->next) {
+            if (p->key == key) {
+                if (prev == NULL) table[h] = p->next;
+                else prev->next = p->next;
+                delete p;
+                count--;
+                return true;
+            }
+        }
+        return false;
+    }
+
+    void display() const {
+        cout << "\n--- Hash table (chaining) ---\n";
+        for (int i = 0; i < M; i++) {
+            cout << i << ": ";
+            for (HNode* p = table[i]; p != NULL; p = p->next) cout << "[" << p->key << "] -> ";
+            cout << "NULL\n";
+        }
+    }
+
+    void loadFactor() const {
+        cout << "Load factor = " << count << " / " << M << " = " << (double)count / M << "\n";
+    }
+};
+
+class ProbeTable {
+    string slot[M];
+    bool used[M];
+    int count, collisions;
+
+    bool contains(const string& key) const {
+        int h = hashIndex(key);
+        for (int i = 0; i < M; i++) {
+            int pos = (h + i) % M;
+            if (!used[pos]) return false;
+            if (slot[pos] == key) return true;
+        }
+        return false;
+    }
+public:
+    ProbeTable() : count(0), collisions(0) { for (int i = 0; i < M; i++) used[i] = false; }
+
+    void insert(const string& key) {
+        if (contains(key)) { cout << key << " already exists.\n"; return; }
+        if (count == M) { cout << "Table is full.\n"; return; }
+        int h = hashIndex(key), pos = h, probes = 0;
+        while (used[pos]) { probes++; pos = (pos + 1) % M; }
+        slot[pos] = key;
+        used[pos] = true;
+        count++;
+        collisions += probes;
+        cout << key << " : home " << h << ", placed at " << pos;
+        if (probes > 0) cout << "  (" << probes << " collision(s))";
+        cout << "\n";
+    }
+
+    void display() const {
+        cout << "\n--- Hash table (linear probing) ---\n";
+        for (int i = 0; i < M; i++)
+            cout << i << ": " << (used[i] ? slot[i] : string("(empty)")) << "\n";
+        cout << "Total insertion collisions: " << collisions << "\n";
+    }
+};
+
+void chainingMenu() {
+    ChainTable t;
+    int c;
+    do {
+        cout << "\n--- PART 1B: CHAINING ---\n1. Show hash calculations\n2. Insert all 10 keys\n"
+             << "3. Display table\n4. Search a key\n5. Delete a key\n6. Load factor\n"
+             << "7. Insert a new key\n0. Back\n";
+        c = readNumber("Enter choice: ");
+        if (c == 1) showCalculations();
+        else if (c == 2) { for (int i = 0; i < KEYS; i++) t.insert(places[i]); }
+        else if (c == 3) t.display();
+        else if (c == 4) {
+            string k = readLine("Key to search: ");
+            cout << k << (t.search(k) ? " FOUND at index " : " NOT FOUND, checked index ")
+                 << hashIndex(k) << "\n";
+        } else if (c == 5) {
+            string k = readLine("Key to delete: ");
+            if (t.remove(k)) { cout << "Deleted.\n"; t.display(); }
+            else cout << "Key not found.\n";
+        } else if (c == 6) t.loadFactor();
+        else if (c == 7) t.insert(readLine("New key: "));
+        else if (c != 0) cout << "Invalid choice.\n";
+    } while (c != 0);
+}
+
+void probingMenu() {
+    ProbeTable t;
+    int c;
+    do {
+        cout << "\n--- PART 1C: LINEAR PROBING ---\n1. Insert all 10 keys\n2. Display table\n0. Back\n";
+        c = readNumber("Enter choice: ");
+        if (c == 1) { for (int i = 0; i < KEYS; i++) t.insert(places[i]); }
+        else if (c == 2) t.display();
+        else if (c != 0) cout << "Invalid choice.\n";
+    } while (c != 0);
+}
+
+// ---------------- Part 2: Binary Search Tree ----------------
+struct TNode { int key; TNode* left; TNode* right; };
+
+TNode* insertNode(TNode* root, int key) {
+    if (root == NULL) {
+        TNode* n = new TNode;
+        n->key = key;
+        n->left = n->right = NULL;
+        return n;
+    }
+    if (key < root->key) root->left = insertNode(root->left, key);
+    else if (key > root->key) root->right = insertNode(root->right, key);
+    return root;
+}
+
+TNode* deleteNode(TNode* root, int key) {
+    if (root == NULL) return NULL;
+    if (key < root->key) root->left = deleteNode(root->left, key);
+    else if (key > root->key) root->right = deleteNode(root->right, key);
+    else {
+        if (root->left == NULL || root->right == NULL) {
+            TNode* child = root->left != NULL ? root->left : root->right;
+            delete root;
+            return child;
+        }
+        TNode* succ = root->right;            // inorder successor
+        while (succ->left != NULL) succ = succ->left;
+        root->key = succ->key;
+        root->right = deleteNode(root->right, succ->key);
+    }
+    return root;
+}
+
+void inorder(TNode* r)   { if (r) { inorder(r->left); cout << r->key << " "; inorder(r->right); } }
+void preorder(TNode* r)  { if (r) { cout << r->key << " "; preorder(r->left); preorder(r->right); } }
+void postorder(TNode* r) { if (r) { postorder(r->left); postorder(r->right); cout << r->key << " "; } }
+
+int height(TNode* r) {                        // in edges, empty tree = -1
+    if (r == NULL) return -1;
+    int l = height(r->left), h = height(r->right);
+    return 1 + (l > h ? l : h);
+}
+
+void showTree(TNode* r, string indent, string label) {
+    if (r == NULL) return;
+    cout << indent << label << r->key << "\n";
+    showTree(r->left, indent + "    ", "L: ");
+    showTree(r->right, indent + "    ", "R: ");
+}
+
+void bstMenu() {
+    TNode* root = NULL;
+    int keys[10];
+    for (int i = 0; i < 10; i++) keys[i] = (RR + 13 * i) % 100;
+    int c;
+    do {
+        cout << "\n--- PART 2: BST ---\n1. Show generated keys\n2. Insert all keys\n3. Display tree\n"
+             << "4. Traversals\n5. Height, smallest, largest\n6. Search key_5\n"
+             << "7. Delete root (key_0)\n8. Search any key\n9. Insert a new key\n"
+             << "10. Delete any key\n0. Back\n";
+        c = readNumber("Enter choice: ");
+        if (c == 1) {
+            for (int i = 0; i < 10; i++) cout << "key_" << i << " = " << keys[i] << "\n";
+        } else if (c == 2) {
+            for (int i = 0; i < 10; i++) root = insertNode(root, keys[i]);
+            cout << "All keys inserted.\n";
+        } else if (c == 3) {
+            if (root == NULL) cout << "Tree is empty.\n";
+            else showTree(root, "", "Root: ");
+        } else if (c == 4) {
+            cout << "Inorder  : "; inorder(root);
+            cout << "\nPreorder : "; preorder(root);
+            cout << "\nPostorder: "; postorder(root);
+            cout << "\n";
+        } else if (c == 5) {
+            cout << "Height = " << height(root) << "\n";
+            if (root != NULL) {
+                TNode* s = root; while (s->left) s = s->left;
+                TNode* l = root; while (l->right) l = l->right;
+                cout << "Smallest = " << s->key << "\nLargest = " << l->key << "\n";
+            }
+        } else if (c == 6 || c == 8) {
+            int key = (c == 6) ? keys[5] : readNumber("Key: ");
+            TNode* p = root;
+            cout << "Searching " << key << ", path: ";
+            while (p != NULL && p->key != key) {
+                cout << p->key << " ";
+                p = key < p->key ? p->left : p->right;
+            }
+            if (p) cout << p->key << "\nFOUND\n";
+            else cout << "\nNOT FOUND\n";
+        } else if (c == 7) {
+            root = deleteNode(root, keys[0]);
+            cout << "Deleted " << keys[0] << ". Updated tree:\n";
+            showTree(root, "", "Root: ");
+            cout << "Inorder: "; inorder(root); cout << "\n";
+        } else if (c == 9 || c == 10) {
+            int key = readNumber("Key: ");
+            if (key < 0) cout << "Invalid key.\n";
+            else {
+                root = (c == 9) ? insertNode(root, key) : deleteNode(root, key);
+                showTree(root, "", "Root: ");
+            }
+        } else if (c != 0) cout << "Invalid choice.\n";
+    } while (c != 0);
+}
+
+// ---------------- Part 3: Graph ----------------
+const int V = 7;
+string location[V] = { "University of Wah", "POF Hospital", "Aslam Market",
+    "Sher Shah Park", "21 Area Market", "Wah General Hospital", "ACL Wah Station" };
+
+struct Edge { int u, v; double km; };
+
+// IMPORTANT: replace these distances with your Google Maps readings
+const int E = 11;
+Edge roads[E] = {
+    {0, 1, 1.2}, {0, 2, 3.6}, {1, 2, 2.4}, {1, 3, 2.8}, {2, 3, 0.6}, {2, 4, 2.8},
+    {3, 4, 2.4}, {4, 5, 3.6}, {4, 6, 6.2}, {5, 6, 6.5}, {3, 6, 7.4}
+};
+
+struct ANode { int v; double km; ANode* next; };
+ANode* adj[V];
+
+// keeps each list in alphabetical order of location name
+void addNeighbour(int u, int v, double km) {
+    ANode* n = new ANode;
+    n->v = v;
+    n->km = km;
+    if (adj[u] == NULL || location[v] < location[adj[u]->v]) {
+        n->next = adj[u];
+        adj[u] = n;
+        return;
+    }
+    ANode* p = adj[u];
+    while (p->next != NULL && location[p->next->v] < location[v]) p = p->next;
+    n->next = p->next;
+    p->next = n;
+}
+
+void buildGraph() {
+    for (int i = 0; i < V; i++) adj[i] = NULL;
+    for (int i = 0; i < E; i++) {
+        addNeighbour(roads[i].u, roads[i].v, roads[i].km);
+        addNeighbour(roads[i].v, roads[i].u, roads[i].km);
+    }
+}
+
+void showVertices() {
+    cout << "\n";
+    for (int i = 0; i < V; i++) cout << i << " : " << location[i] << "\n";
+}
+
+void showAdjacency() {
+    cout << "\n--- Adjacency list ---\n";
+    for (int i = 0; i < V; i++) {
+        cout << i << " (" << location[i] << ") -> ";
+        for (ANode* p = adj[i]; p != NULL; p = p->next)
+            cout << "[" << p->v << ", " << p->km << " km] ";
+        cout << "\n";
+    }
+}
+
+void bfs(int start) {
+    bool visited[V] = { false };
+    int q[V], front = 0, rear = 0;
+    q[rear++] = start;
+    visited[start] = true;
+    cout << "\nBFS from " << start << ":\n";
+    while (front < rear) {
+        int u = q[front++];
+        cout << u << " (" << location[u] << ")\n";
+        for (ANode* p = adj[u]; p != NULL; p = p->next)
+            if (!visited[p->v]) { visited[p->v] = true; q[rear++] = p->v; }
+    }
+}
+
+void dfsVisit(int u, bool visited[]) {
+    visited[u] = true;
+    cout << u << " (" << location[u] << ")\n";
+    for (ANode* p = adj[u]; p != NULL; p = p->next)
+        if (!visited[p->v]) dfsVisit(p->v, visited);
+}
+
+void graphMenu() {
+    int c;
+    do {
+        cout << "\n--- PART 3: GRAPH ---\n1. Show vertices\n2. Show adjacency list\n3. BFS\n4. DFS\n0. Back\n";
+        c = readNumber("Enter choice: ");
+        if (c == 1) showVertices();
+        else if (c == 2) showAdjacency();
+        else if (c == 3) bfs(START);
+        else if (c == 4) {
+            bool visited[V] = { false };
+            cout << "\nDFS from " << START << ":\n";
+            dfsVisit(START, visited);
+        } else if (c != 0) cout << "Invalid choice.\n";
+    } while (c != 0);
+}
+
+// ---------------- Part 4: Min-heap and Dijkstra ----------------
+struct HeapItem { double dist; int vertex; };
+
+class MinHeap {
+    HeapItem a[100];
+    int size;
+
+    bool smaller(const HeapItem& x, const HeapItem& y) const {
+        if (x.dist != y.dist) return x.dist < y.dist;
+        return x.vertex < y.vertex;
+    }
+    void swapItems(int i, int j) { HeapItem t = a[i]; a[i] = a[j]; a[j] = t; }
+public:
+    MinHeap() : size(0) {}
+    bool isEmpty() const { return size == 0; }
+
+    void insert(double dist, int vertex) {
+        int i = size++;
+        a[i].dist = dist;
+        a[i].vertex = vertex;
+        while (i > 0 && smaller(a[i], a[(i - 1) / 2])) {
+            swapItems(i, (i - 1) / 2);
+            i = (i - 1) / 2;
+        }
+    }
+
+    HeapItem extractMin() {
+        HeapItem top = a[0];
+        a[0] = a[--size];
+        int i = 0;
+        while (true) {
+            int l = 2 * i + 1, r = l + 1, best = i;
+            if (l < size && smaller(a[l], a[best])) best = l;
+            if (r < size && smaller(a[r], a[best])) best = r;
+            if (best == i) break;
+            swapItems(i, best);
+            i = best;
+        }
+        return top;
+    }
+
+    void display() const {
+        cout << "Heap array: ";
+        if (size == 0) cout << "(empty)";
+        for (int i = 0; i < size; i++) cout << "(" << a[i].dist << "," << a[i].vertex << ") ";
+        cout << "\n";
+    }
+};
+
+void printPath(int v, int pred[]) {
+    if (pred[v] != -1) { printPath(pred[v], pred); cout << " -> "; }
+    cout << location[v];
+}
+
+void dijkstra() {
+    const double INF = 1000000;
+    double dist[V];
+    int pred[V], operations = 0;
+    for (int i = 0; i < V; i++) { dist[i] = INF; pred[i] = -1; }
+    MinHeap h;
+
+    cout << "\nDijkstra from " << START << " (" << location[START] << ")\n";
+    dist[START] = 0;
+    h.insert(0, START);
+    cout << "Operation " << ++operations << ": insert (0," << START << ")\n";
+    h.display();
+
+    while (!h.isEmpty()) {
+        HeapItem item = h.extractMin();
+        if (++operations <= 5) {
+            cout << "Operation " << operations << ": extractMin -> (" << item.dist
+                 << "," << item.vertex << ")\n";
+            h.display();
+        }
+        int u = item.vertex;
+        if (item.dist > dist[u]) continue;      // old (stale) entry
+        for (ANode* p = adj[u]; p != NULL; p = p->next) {
+            double nd = dist[u] + p->km;
+            if (nd < dist[p->v] - 0.000001) {
+                dist[p->v] = nd;
+                pred[p->v] = u;
+                h.insert(nd, p->v);
+                if (++operations <= 5) {
+                    cout << "Operation " << operations << ": insert (" << nd << "," << p->v << ")\n";
+                    h.display();
+                }
+            }
+        }
+    }
+
+    cout << "\nShortest distances:\n";
+    for (int i = 0; i < V; i++) cout << i << " (" << location[i] << ") = " << dist[i] << " km\n";
+    cout << "\nShortest path to destination " << DEST << ":\n";
+    printPath(DEST, pred);
+    cout << "\nTotal distance = " << dist[DEST] << " km\n";
+}
+
+// ---------------- Part 5: Topological sort ----------------
+const int C = 6;
+string course[C] = { "Programming Fundamentals", "OOP", "Data Structures",
+    "Algorithms", "Database Systems", "Software Engineering" };
+const int D = 7;
+int dep[D][2] = { {0, 1}, {0, 2}, {1, 2}, {2, 3}, {1, 4}, {4, 5}, {3, 5} };
+
+void showDependencies(int g[C][C]) {
+    cout << "\n--- Dependencies (A -> B) ---\n";
+    for (int i = 0; i < C; i++)
+        for (int j = 0; j < C; j++)
+            if (g[i][j]) cout << course[i] << " -> " << course[j] << "\n";
+}
+
+void kahn(int g[C][C]) {
+    int indegree[C] = { 0 };
+    for (int i = 0; i < C; i++)
+        for (int j = 0; j < C; j++)
+            if (g[i][j]) indegree[j]++;
+
+    cout << "\nIndegrees:\n";
+    for (int i = 0; i < C; i++) cout << course[i] << " = " << indegree[i] << "\n";
+
+    int q[C], front = 0, rear = 0, order[C], processed = 0;
+    cout << "Initial zero-indegree vertices: ";
+    for (int i = 0; i < C; i++)
+        if (indegree[i] == 0) { q[rear++] = i; cout << course[i] << "; "; }
+    cout << "\n";
+
+    while (front < rear) {
+        int u = q[front++];
+        order[processed++] = u;
+        cout << "Processed: " << course[u] << "\n";
+        for (int v = 0; v < C; v++)
+            if (g[u][v] && --indegree[v] == 0) q[rear++] = v;
+    }
+
+    cout << "Processed " << processed << " of " << C << " vertices.\n";
+    if (processed < C) {
+        cout << "CYCLE DETECTED: no valid topological ordering exists.\n";
+        return;
+    }
+    cout << "Topological order: ";
+    for (int i = 0; i < processed; i++) cout << (i ? " -> " : "") << course[order[i]];
+    cout << "\n";
+}
+
+void topoMenu() {
+    int g[C][C] = { { 0 } };
+    for (int i = 0; i < D; i++) g[dep[i][0]][dep[i][1]] = 1;
+    bool reversed = false;
+    int c;
+    do {
+        cout << "\n--- PART 5: TOPOLOGICAL SORT ---\n1. Show dependencies\n2. Run Kahn's algorithm\n"
+             << "3. Add a reverse edge (create cycle)\n0. Back\n";
+        c = readNumber("Enter choice: ");
+        if (c == 1) showDependencies(g);
+        else if (c == 2) kahn(g);
+        else if (c == 3) {
+            if (reversed) { cout << "A reverse edge is already added.\n"; continue; }
+            for (int i = 0; i < D; i++)
+                cout << i + 1 << ". " << course[dep[i][0]] << " -> " << course[dep[i][1]] << "\n";
+            int n = readNumber("Select edge to reverse: ");
+            if (n >= 1 && n <= D) {
+                g[dep[n - 1][1]][dep[n - 1][0]] = 1;
+                reversed = true;
+                cout << "Added: " << course[dep[n - 1][1]] << " -> " << course[dep[n - 1][0]] << "\n";
+            } else cout << "Invalid edge.\n";
+        } else if (c != 0) cout << "Invalid choice.\n";
+    } while (c != 0);
+}
+
+int main() {
+    buildGraph();
+    showBanner();
+    int c;
+    do {
+        cout << "\n===== CITY INFORMATION AND NAVIGATION SYSTEM =====\n"
+             << "1. Hashing (chaining)\n2. Hashing (linear probing)\n3. Binary Search Tree\n"
+             << "4. Graph, BFS, DFS\n5. Dijkstra shortest path\n6. Topological sort\n"
+             << "7. Show banner again\n0. Exit\n";
+        c = readNumber("Enter choice: ");
+        if (c == 1) chainingMenu();
+        else if (c == 2) probingMenu();
+        else if (c == 3) bstMenu();
+        else if (c == 4) graphMenu();
+        else if (c == 5) dijkstra();
+        else if (c == 6) topoMenu();
+        else if (c == 7) showBanner();
+        else if (c != 0) cout << "Invalid choice.\n";
+    } while (c != 0);
+    cout << "Goodbye!\n";
+    return 0;
+}
